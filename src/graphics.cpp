@@ -104,9 +104,11 @@ GLFWwindow* initializeWindow(int width, int height, const char* title) {
 	}
 	glfwMakeContextCurrent(Window);
 
-	glewExperimental = GL_TRUE;
-	if (glewInit() != GLEW_OK) {
-		utils::raise("Failed to initialize GLEW.");
+	if (!gladLoadGL((GLADloadfunc)glfwGetProcAddress)) {
+		utils::raise("Failed to initialize GLAD.");
+		glfwDestroyWindow(Window);
+		glfwTerminate();
+		return nullptr;
 	}
 
 	//glfwSetInputMode(Window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
@@ -140,7 +142,11 @@ std::string preprocessIncludes(const std::string& source, const std::string& cur
 
 		unsigned int includeLine = lineNumberAt(source, match.position());
 
+	#ifdef NO_LINE_GLSL_DIRECTIVES
+		result += includedSource + "\n";
+	#else
 		result += "#line 1 \"src/shaders/"+includeFile+".glsl\"\n"+includedSource+"\n"+"#line "+std::to_string(includeLine+1u)+" \""+currentFile+"\"\n";
+	#endif
 
 		lastPos = match.position() + match.length();
 	}

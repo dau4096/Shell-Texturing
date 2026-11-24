@@ -1,10 +1,12 @@
 CC = g++
-CFLAGS = -std=c++23 -O3 -ffast-math -g #-DTRACK_SUN
+CFLAGS = -std=c++23 -O3 -ffast-math -g -DNO_LINE_GLSL_DIRECTIVES -DTRACK_SUN
 
-LIBS = -lglfw -lGLEW -lGL -lpugixml -lm -ldl -pthread
+LIBS = -lglfw -lGL -lpugixml -lm -ldl -pthread -Iglad/include
 
-SOURCES = main.cpp src/graphics.cpp src/physics.cpp src/utils.cpp
-OBJECTS = $(SOURCES:.cpp=.o)
+CPP_SOURCES = main.cpp src/graphics.cpp src/physics.cpp src/utils.cpp
+C_SOURCES = glad/src/gl.c
+
+OBJECTS = $(CPP_SOURCES:.cpp=.o) $(C_SOURCES:.c=.o)
 
 all: program
 
