@@ -1,20 +1,10 @@
 #include "includes.h"
 #include "global.h"
 #include "utils.h"
-#include "noise.h"
+#include "graphics.h"
 using namespace std;
 using namespace utils;
 
-
-
-
-
-
-float getNoiseValueForPosition(glm::vec2 position2D) {
-	//Get the current noise height value for this position.
-	glm::vec2 noisePos = position2D * constants::NOISE_FREQ;
-	return noise::heightFunction(noisePos) * constants::SCALE.y;
-}
 
 
 
@@ -35,7 +25,8 @@ void cameraMove() {
 
 
 	if constexpr (dev::CAMERA_HAS_PHYSICS && dev::CAMERA_SLOPE_SLOWDOWN) {
-		glm::vec3 surfaceNormal = noise::computeNormal(glm::vec2(camera.position));
+		glm::vec3 surfaceNormal = graphics::getNormalValueForPosition(glm::vec2(camera.position));
+		printf("(%.3f, %.3f, %.3f)\n", surfaceNormal.x, surfaceNormal.y, surfaceNormal.z);
 		float dotUp = glm::max(glm::dot(surfaceNormal, glm::vec3(0.0f, 0.0f, 1.0f)), 0.0f); //0-1 of if slope is climbable.
 		cameraSpeed *= dotUp * dotUp;
 	}
@@ -61,7 +52,13 @@ void cameraMove() {
 
 
 	if constexpr (dev::CAMERA_HAS_PHYSICS) {
-		float zAtPosition = getNoiseValueForPosition(glm::vec2(camera.position));
+		float zAtPosition = graphics::getHeightValueForPosition(glm::vec2(camera.position));
+		printf("%.3f\n", zAtPosition);
+		printf("(%.3f, %.3f) (%.3f, %.3f)\n",
+			camera.position.x, camera.position.y,
+			camera.position.x+constants::SCALE.x, camera.position.y+constants::SCALE.x
+		);
+
 		camera.position.z = zAtPosition + cameraHeight;
 
 	} else {

@@ -35,6 +35,9 @@ namespace graphics {
 	GLuint getVAO();
 	glm::mat4 getPVMMatrix();
 
+	float getHeightValueForPosition(const glm::vec2 position2D);
+	glm::vec3 getNormalValueForPosition(const glm::vec2 position2D);
+
 	void saveMap(const std::string filename, const float minimum=-2.5f, const float maximum=2.5f);
 	void loadMap(const std::string filename, const float minimum=-2.5f, const float maximum=2.5f);
 

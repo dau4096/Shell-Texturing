@@ -664,6 +664,31 @@ void generateGridIndices(int n, std::vector<GLuint>* indices, GLuint baseVertex)
 
 
 
+#define GET_VALUE_POS(WHAT, X, Y) WHAT[(int)((X+constants::SCALE.x)*2 + ((Y+constants::SCALE.x)*2*constants::GRID_WIDTH))]
+float getHeightValueForPosition(const glm::vec2 position2D) {
+	float LL = GET_VALUE_POS(singleLayerVertexArray, floor(position2D.x), floor(position2D.y)).z;
+	float LU = GET_VALUE_POS(singleLayerVertexArray, floor(position2D.x), ceil(position2D.y)).z;
+	float UL = GET_VALUE_POS(singleLayerVertexArray, ceil(position2D.x), floor(position2D.y)).z;
+	float UU = GET_VALUE_POS(singleLayerVertexArray, ceil(position2D.x), ceil(position2D.y)).z;
+
+	return glm::mix(
+		glm::mix(LL, UL, glm::fract(position2D.x)),
+		glm::mix(LU, UU, glm::fract(position2D.x)),
+		glm::fract(position2D.y)
+	);
+}
+glm::vec3 getNormalValueForPosition(const glm::vec2 position2D) {
+	glm::vec3 LL = GET_VALUE_POS(singleLayerNormalArray, floor(position2D.x), floor(position2D.y));
+	glm::vec3 LU = GET_VALUE_POS(singleLayerNormalArray, floor(position2D.x), ceil(position2D.y));
+	glm::vec3 UL = GET_VALUE_POS(singleLayerNormalArray, ceil(position2D.x), floor(position2D.y));
+	glm::vec3 UU = GET_VALUE_POS(singleLayerNormalArray, ceil(position2D.x), ceil(position2D.y));
+
+	return glm::mix(
+		glm::mix(LL, UL, glm::fract(position2D.x)),
+		glm::mix(LU, UU, glm::fract(position2D.x)),
+		glm::fract(position2D.y)
+	);
+}
 
 
 
