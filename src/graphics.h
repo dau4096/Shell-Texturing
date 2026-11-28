@@ -35,8 +35,8 @@ namespace graphics {
 	GLuint getVAO();
 	glm::mat4 getPVMMatrix();
 
-	void saveMap(const std::string filename, const float minimum=-4.0f, const float maximum=4.0f);
-	void loadMap(const std::string filename, const float minimum=-4.0f, const float maximum=4.0f);
+	void saveMap(const std::string filename, const float minimum=-2.5f, const float maximum=2.5f);
+	void loadMap(const std::string filename, const float minimum=-2.5f, const float maximum=2.5f);
 
 	void saveScreenshot(const std::string dir, const std::string filename);
 

@@ -628,6 +628,7 @@ void generateGrid(int n) {
 			float posX = -1.0f + (x * step);
 			float posY = -1.0f + (y * step);
 
+
 			glm::vec2 position2D = glm::vec2(posX, posY);
 			glm::vec2 noisePos = position2D * constants::SCALE.x * constants::NOISE_FREQ;
 			singleLayerVertexArray.emplace_back(glm::vec3(
@@ -667,50 +668,87 @@ void generateGridIndices(int n, std::vector<GLuint>* indices, GLuint baseVertex)
 
 
 
-void saveMap(const std::string filename, const float minimum=-4.0f, const float maximum=4.0f) {
-	std::vector<unsigned char> pixels(constants::GRID_WIDTH * constants::GRID_WIDTH * 3);
+void saveMap(const std::string filename, const float minimum=-2.5f, const float maximum=2.5f) {
+	std::vector<unsigned char> terrain(constants::GRID_WIDTH * constants::GRID_WIDTH * 3);
+	std::vector<unsigned char> normals(constants::GRID_WIDTH * constants::GRID_WIDTH * 3);
 
+	//Terrain data
 	unsigned int idx = 0u;
+	float maxV = -1.0, minV=1.0;
 	for (const glm::vec3& vertex : singleLayerVertexArray) {
-		float h = (vertex.z - minimum) / (maximum - minimum);
+		float h = clamp((vertex.z - minimum) / (maximum - minimum), 0.0f, 1.0f);
 		unsigned char hChar = (unsigned char)(h * 255.0f);
+		if (vertex.x==0) printf("(%.3f, %.3f, %.3f), %d [%.3f, %.3f]\n", vertex.x, vertex.y, vertex.z, hChar, minimum, maximum);
 
-		pixels[(idx*3u) + 0u] = hChar; //Red   / Terrain height
-		pixels[(idx*3u) + 1u] = 0xFFu; //Green / Terrain(or)Grass
-		pixels[(idx*3u) + 2u] = 0x00u; //Blue  / Terrain texture ID(or)None
+		terrain[(idx*3u) + 0u] = hChar; //Red   / Terrain height
+		terrain[(idx*3u) + 1u] = 0x00u; //Green / Terrain(or)Grass
+		terrain[(idx*3u) + 2u] = 0x00u; //Blue  / Terrain texture ID(or)None
+		maxV = glm::max(maxV, vertex.z);
+		minV = glm::min(minV, vertex.z);
 		idx++;
 	}
+	printf("[%.3f, %.3f]\n", maxV, minV);
+
+	//Normals
+	idx = 0u;
+	for (const glm::vec3& normal : singleLayerNormalArray) {
+		normals[(idx*3u) + 0u] = (char)(glm::clamp((normal.x + 1.0f) * 128.0f, 0.0f, 255.0f)); //Red   / X
+		normals[(idx*3u) + 1u] = (char)(glm::clamp((normal.y + 1.0f) * 128.0f, 0.0f, 255.0f)); //Green / Y (up)
+		normals[(idx*3u) + 2u] = (char)(glm::clamp((normal.z + 1.0f) * 128.0f, 0.0f, 255.0f)); //Blue  / Z
+		idx++;
+	}
+
 
 	std::filesystem::path dirName = std::filesystem::path("textures") / "maps";
 	std::filesystem::create_directories(dirName);
 
-	std::filesystem::path imagePath = dirName / (filename + ".png");
-
+	std::filesystem::path terrainImagePath = dirName / (filename + ".terrain.png");
 	stbi_write_png(
-		imagePath.string().c_str(),
+		terrainImagePath.string().c_str(),
 		constants::GRID_WIDTH, constants::GRID_WIDTH,
-		3, pixels.data(), constants::GRID_WIDTH*3
+		3, terrain.data(), constants::GRID_WIDTH*3
+	);
+
+	std::filesystem::path normalsImagePath = dirName / (filename + ".normals.png");
+	stbi_write_png(
+		normalsImagePath.string().c_str(),
+		constants::GRID_WIDTH, constants::GRID_WIDTH,
+		3, normals.data(), constants::GRID_WIDTH*3
 	);
 
 
-	std::cout << "Successfully saved image as : [" << imagePath << "]" << std::endl;
+	std::cout << "Successfully saved image as : [" << terrainImagePath << "]" << std::endl;
 }
 
 
-void loadMap(const std::string filename, const float minimum=-4.0f, const float maximum=4.0f) {
+void loadMap(const std::string filename, const float minimum=-2.5f, const float maximum=2.5f) {
+	unsigned int n = constants::GRID_WIDTH*constants::GRID_WIDTH;
 	singleLayerVertexArray.clear();     	singleLayerNormalArray.clear();
-	singleLayerVertexArray.reserve(constants::GRID_WIDTH*constants::GRID_WIDTH);	singleLayerNormalArray.reserve(constants::GRID_WIDTH*constants::GRID_WIDTH);
+	singleLayerVertexArray.reserve(n);	singleLayerNormalArray.reserve(n);
 
-	std::filesystem::path imagePath = std::filesystem::path("textures") / "maps" / (filename + ".png");
+	std::filesystem::path terrainImagePath = std::filesystem::path("textures") / "maps" / (filename + ".terrain.png");
 	int width, height, channels;
 	unsigned char* mapData = stbi_load(
-		imagePath.string().c_str(),
+		terrainImagePath.string().c_str(),
 		&width, &height,
 		&channels, 3
 	);
 
 	if (!mapData) {
 		std::cerr << "Failed to load map data : " << stbi_failure_reason() << std::endl;
+		return;	
+	}
+
+
+	std::filesystem::path normalsImagePath = std::filesystem::path("textures") / "maps" / (filename + ".normals.png");
+	unsigned char* normalsData = stbi_load(
+		normalsImagePath.string().c_str(),
+		&width, &height,
+		&channels, 3
+	);
+
+	if (!normalsData) {
+		std::cerr << "Failed to load normals data : " << stbi_failure_reason() << std::endl;
 		return;	
 	}
 
@@ -723,20 +761,27 @@ void loadMap(const std::string filename, const float minimum=-4.0f, const float 
 		for (unsigned int x=0u; x<w; x++) {
 			float tX = (float)(x) / (float)(w);
 
-			unsigned int idx = (y * w) + x;
-			unsigned char* ptr = mapData + (idx * 3);
+			unsigned int idx = (y * constants::GRID_WIDTH) + x;
+			unsigned char* tPTR = mapData + (idx * 3);
+			unsigned char* nPTR = normalsData + (idx * 3);
 
-			singleLayerVertexArray.emplace_back(glm::vec3(
-				(tX-0.5f)*w*scale, (tY-0.5f)*h*scale,
-				((float)(*ptr) / 255.0f) * (maximum - minimum) + minimum
-			));
+			glm::vec3 v = glm::vec3(
+			    -1.0f + 2.0f * tX,
+			    -1.0f + 2.0f * tY,
+				(((float)(*tPTR) / 255.0f) * (maximum - minimum) + minimum)
+			);
+			singleLayerVertexArray.emplace_back(v);
+			if (v.x==0) printf("%d (%.3f, %.3f, %.3f) [%.3f, %.3f]\n", *tPTR, v.x, v.y, v.z, minimum, maximum);
 			singleLayerNormalArray.emplace_back(glm::vec3(
-				0.0f, 0.0f, 1.0f
+				((float)(*nPTR)/128.0f)-1.0f,     //X
+				((float)(*(nPTR+1))/128.0f)-1.0f, //Y
+				((float)(*(nPTR+2))/128.0f)-1.0f  //Z
 			));
 		}
 	}
 
 	stbi_image_free(mapData);
+	stbi_image_free(normalsData);
 }
 
 
@@ -747,12 +792,12 @@ std::vector<GLuint> indices;
 GLuint getVAO(int n) {
 	vertices.clear(); indices.clear();
 	vertices.reserve(singleLayerVertexArray.size() * 6);
-	//graphics::generateGrid(n);
 	graphics::loadMap("original");
 
-	for (int vIdx = 0; vIdx < singleLayerVertexArray.size(); vIdx++) {
+	for (int vIdx=0; vIdx<singleLayerVertexArray.size(); vIdx++) {
 		glm::vec3 position = singleLayerVertexArray[vIdx];
-		glm::vec3 normal   = singleLayerNormalArray[vIdx];
+		glm::vec3 normal   = glm::normalize(singleLayerNormalArray[vIdx]);
+		//printf("(%.3f, %.3f, %.3f)\n", position.x, position.y, position.z);
 
 		//Position - Z as base layer height.
 		vertices.push_back(position.x * constants::SCALE.x);
@@ -975,7 +1020,7 @@ void draw(const glm::vec3 sunDirection=display::SUN_DIRECTION) {
 	//Shell Shader.
 	//Shell-textured grass shader.
 	glUseProgram(GLIndex::shellShader);
-	glEnable(GL_CULL_FACE);
+	//glEnable(GL_CULL_FACE);
 	glEnable(GL_DEPTH_TEST);
 
 	//Uniforms

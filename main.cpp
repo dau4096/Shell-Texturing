@@ -156,9 +156,9 @@ int main() {
 	cursorYPosPrev = cursorYPos;
 	utils::GLErrorcheck("Window Creation", true);
 
-	//glm::vec3 sunDirection = glm::normalize(glm::vec3(0.25f, 0.25f, 1.0f));
+	glm::vec3 sunDirection = glm::normalize(glm::vec3(0.25f, 0.25f, 1.0f));
 	//glm::vec3 sunDirection = glm::normalize(glm::vec3(1.0f, 0.0f, -0.0625f));
-	glm::vec3 sunDirection = glm::normalize(glm::vec3(0.5f, 0.5f, 0.5f));
+	//glm::vec3 sunDirection = glm::normalize(glm::vec3(0.5f, 0.5f, 0.5f));
 	graphics::prepareOpenGL(sunDirection);
 	double maxFrameTime = 1.0f/display::MAX_FREQ;
 	for (int key : monitoredKeys) {
@@ -166,8 +166,12 @@ int main() {
 	}
 
 
+	#ifndef PROGRESS_TIME
+	timeV = 40000u;
+	#else
 	#ifdef TRACK_SUN
 	timeV = 18000u; //5am start
+	#endif
 	#endif
 
 
@@ -195,13 +199,17 @@ int main() {
 		glm::vec3 sunDirection = getSunDirection();
 		#ifdef TRACK_SUN
 		trackSunScreenshots(sunDirection);
-		timeV += 60u; //Progress by 1 minute
+		#ifdef PROGRESS_TIME
+			timeV += 60u; //Progress by 1 minute
+		#endif
 		if (timeV > 68400) {break;}
 		#else
-		timeV += 15u; //Progress by 15 seconds
-		if (timeV > 68400) {timeV = 18000;}
+		#ifdef PROGRESS_TIME
+			timeV += 15u; //Progress by 15 seconds
+			if (timeV > 68400) {timeV = 18000;}
 		#endif
-		std::cout << timeV << " " << getTimeString() << std::endl;
+		#endif
+		//std::cout << timeV << " " << getTimeString() << std::endl;
 
 
 		physics::cameraMove();
