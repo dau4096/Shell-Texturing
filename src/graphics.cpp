@@ -85,6 +85,9 @@ inline void bindUniformValue(GLuint shaderProgram, const GLchar* uniformName, gl
 namespace graphics {
 
 GLFWwindow* initializeWindow(int width, int height, const char* title) {
+#ifdef X11
+	glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11);
+#endif
 	if (!glfwInit()) {
 		utils::raise("Failed to initialize GLFW");
 		return nullptr;

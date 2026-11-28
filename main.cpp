@@ -192,7 +192,7 @@ int main() {
 		timeV += 60u; //Progress by 1 minute
 		if (timeV > 68400) {break;}
 		#else
-		timeV += 30u; //Progress by ½ minute
+		timeV += 15u; //Progress by 15 seconds
 		if (timeV > 68400) {timeV = 18000;}
 		#endif
 		std::cout << timeV << " " << getTimeString() << std::endl;
