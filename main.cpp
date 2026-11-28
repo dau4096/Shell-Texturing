@@ -147,7 +147,7 @@ int main() {
 	Window = graphics::initializeWindow(currentWindowResolution.x, currentWindowResolution.y, "Shell-Texturing/main");
 	glfwSetFramebufferSizeCallback(Window, framebufferSizeCallback);
 	glfwGetCursorPos(Window, &cursorXPos, &cursorYPos);
-	glfwSwapInterval(1);
+	//glfwSwapInterval(1);
 
 	cursorXPosPrev = cursorXPos;
 	cursorYPosPrev = cursorYPos;
@@ -192,10 +192,10 @@ int main() {
 		timeV += 60u; //Progress by 1 minute
 		if (timeV > 68400) {break;}
 		#else
-		//timeV += 60u; //Progress by 1 minute
+		timeV += 30u; //Progress by ½ minute
 		if (timeV > 68400) {timeV = 18000;}
 		#endif
-		//std::cout << timeV << " " << getTimeString() << std::endl;
+		std::cout << timeV << " " << getTimeString() << std::endl;
 
 
 		physics::cameraMove();
@@ -225,6 +225,7 @@ int main() {
 
 		cursorXPosPrev = cursorXPos;
 		cursorYPosPrev = cursorYPos;
+		
 		#endif
 		glfwSwapBuffers(Window);
 		frameNumber++;

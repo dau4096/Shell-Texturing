@@ -1,5 +1,5 @@
 CC = g++
-CFLAGS = -std=c++23 -O3 -ffast-math -g -DNO_LINE_GLSL_DIRECTIVES -DTRACK_SUN
+CFLAGS = -std=c++23 -O3 -ffast-math -g -DNO_LINE_GLSL_DIRECTIVES #-DTRACK_SUN
 
 LIBS = -lglfw -lGL -lpugixml -lm -ldl -pthread -Iglad/include
 

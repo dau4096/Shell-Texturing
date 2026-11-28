@@ -739,8 +739,9 @@ GLuint createEnvironmentFBO(glm::uvec2 resolution) {
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-
-	glDrawBuffers(1, allDrawBuffers);
+	
+	GLenum drawBuffers[] = { GL_COLOR_ATTACHMENT0 };
+	glDrawBuffers(1, drawBuffers);
 
 	if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
 		utils::raise("Environment FBO incomplete!");
@@ -868,10 +869,9 @@ void draw(const glm::vec3 sunDirection=display::SUN_DIRECTION) {
 	graphics::updateAtmosphereComputeShader(sunDirection); //Update the sky values.
 
 	//Update resolution & clear
-	glBindFramebuffer(GL_FRAMEBUFFER, GLIndex::frameFBO);
-	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+	glBindFramebuffer(GL_FRAMEBUFFER, GLIndex::frameFBO); //Issue!
 	glViewport(0, 0, currentRenderResolution.x, currentRenderResolution.y);
-
+	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
 
 	//Sky shader
@@ -889,6 +889,7 @@ void draw(const glm::vec3 sunDirection=display::SUN_DIRECTION) {
 	//Shell-textured grass shader.
 	glUseProgram(GLIndex::shellShader);
 	glEnable(GL_CULL_FACE);
+	glEnable(GL_DEPTH_TEST);
 
 	//Uniforms
 	uniforms::bindUniformValue(GLIndex::shellShader, "pvmMatrix", cameraPVMmatrix);
@@ -907,13 +908,13 @@ void draw(const glm::vec3 sunDirection=display::SUN_DIRECTION) {
 		constants::NUM_LAYERS
 	);
 	utils::GLErrorcheck("Shell Shader", true);
+	glDisable(GL_CULL_FACE);
 
 
 
 
 	//Clouds shader
 	//Renders flat plane of noise at fixed dist above camera to mimic clouds.
-	glDisable(GL_CULL_FACE);
 	glUseProgram(GLIndex::cloudShader);
 	uniforms::bindUniformValue(GLIndex::cloudShader, "pvmMatrix", cameraPVMmatrix);
 	uniforms::bindUniformValue(GLIndex::cloudShader, "cameraPosition", camera.position);
@@ -927,13 +928,14 @@ void draw(const glm::vec3 sunDirection=display::SUN_DIRECTION) {
 	utils::GLErrorcheck("Cloud Shader", true);
 
 
-
 	//Return to default FBO
 	glBindFramebuffer(GL_FRAMEBUFFER, 0);
+	glDisable(GL_DEPTH_TEST);
 	glViewport(0, 0, currentWindowResolution.x, currentWindowResolution.y);
 
 
 	glUseProgram(GLIndex::displayShader);
+	glBindVertexArray(GLIndex::sampleVAO);
 	glBindTextureUnit(0, GLIndex::frameAlbedoComponent);
 	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 
