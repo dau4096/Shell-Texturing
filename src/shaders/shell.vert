@@ -8,7 +8,7 @@ out vec2 positionXY;
 out flat int layerIndex;
 out float layerHeight;
 out float baseHeight;
-out vec2 layerUV;
+out vec2 layerPosition;
 out vec3 normal;
 
 uniform mat4 pvmMatrix;
@@ -45,7 +45,7 @@ void main() {
 	layerHeight = zOffset + aPosition.z;
 	baseHeight = aPosition.z;
 	gl_Position = pvmMatrix * vec4(positionXY, layerHeight, 1.0f);
-	layerUV = aPosition.xy;
+	layerPosition = aPosition.xy;
 	normal = normalize(aNormal);
 
 }

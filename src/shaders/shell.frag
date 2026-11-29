@@ -5,7 +5,7 @@ in vec2 positionXY;
 in flat int layerIndex;
 in float layerHeight;
 in float baseHeight;
-in vec2 layerUV;
+in vec2 layerPosition;
 in vec3 normal;
 
 out vec4 fragColour;
@@ -18,7 +18,9 @@ uniform int numberOfRings;
 uniform int frameNumber;
 uniform float frameRate;
 uniform vec3 sunDirection;
+uniform int gridWidth;
 
+layout(location=0) uniform sampler2D grassHeightTexture;
 
 
 
@@ -42,14 +44,23 @@ void distanceFromCamera2DCulling(out float distanceFromCamera2D, inout float lay
 
 
 void heightDiscard(
-	vec2 UV, float layerDelta, float maxHeight,
-	out float randomDecimal, out float randomHeight
+	vec2 UV, float layerDelta,
+	out float randomDecimal, out float randomHeight,
+	inout float layerDecimal, out float texVal
 ) {
+	//Get this maximum using the maxHeight uniform and the sampler2D of grass heights.
+	vec2 fullUV = (layerPosition+(gridWidth/4.0f))*2.0f/gridWidth;
+	texVal = min(texture(grassHeightTexture, fullUV).r / 0.5f, 1.0f);
+	float thisMaximum = maxHeight * texVal;
+	layerDecimal = min(layerDecimal/texVal, 1.0f);
+
+
 	//Height discard.
-	randomDecimal = getRandom(abs(UV), SHELL_SCALING);
-	randomHeight = clamp(randomDecimal * maxHeight, 0.0f, maxHeight);
+	randomDecimal = min(getRandom(abs(UV), SHELL_SCALING) / 0.85f, 1.0f);
+	randomHeight = clamp(randomDecimal * thisMaximum, 0.0f, thisMaximum);
 	if (layerDelta > randomHeight) {discard; /* Shell is above top of blade of grass. */}
 	if ((randomHeight < MIN_BLADE_HEIGHT) && (layerIndex > 0)) {discard; /* Blade too short, ignore. */}
+	layerDecimal = clamp(layerDelta / randomHeight, 0.0f, 1.0f);
 }
 
 
@@ -95,14 +106,13 @@ float getCloudShadow() {
 
 void main() {
 	//Initial setup of values
-	vec2 UV = layerUV;
+	vec2 UV = layerPosition;
 	float cPerlinRandom = cnoise(positionXY);
 	float layerDecimal = float(layerIndex) / float(numLayers); //0-1 of lowest layer to highest layer.
 	float layerDelta = maxHeight / float(numLayers) * float(layerIndex); //Difference between the current layer and the base.
 	float distanceFromCamera2D;
 	distanceFromCamera2DCulling(distanceFromCamera2D, layerDecimal); //Reduce number of layers further away.
 	MIN_BLADE_HEIGHT = MIN_BLADE_HEIGHT_SCALE * maxHeight;
-
 
 
 #ifdef HAS_WIND
@@ -121,8 +131,8 @@ void main() {
 
 	
 	//Discarding stages
-	float randomDecimal, randomHeight;
-	heightDiscard(UV, layerDelta, maxHeight, randomDecimal, randomHeight); //Discard layer for being too high on this blade.
+	float randomDecimal, randomHeight, grassHeightTextureValue;
+	heightDiscard(UV, layerDelta, randomDecimal, randomHeight, layerDecimal, grassHeightTextureValue); //Discard layer for being too high on this blade.
 	conicalDiscard(UV, layerDelta, distanceFromCamera2D, randomDecimal, randomHeight); //Discard frag for not being cylindrical with its inclusion
 
 
@@ -147,7 +157,9 @@ void main() {
 	vec3 thisColour = mix(
 		COLOUR_A, COLOUR_B,	cPerlinRandom
 	);
-	vec3 shellColour = mix(BASE_COLOUR, thisColour, layerDecimal) * lightMultiplier;
+	vec3 shellColour = mix(BASE_COLOUR, thisColour, layerDecimal);
+	shellColour = mix(GROUND_COLOUR, shellColour, min(grassHeightTextureValue * 2.5f, 1.0f));
+	shellColour *= lightMultiplier;
 	
 
 	float distanceDecimal = clamp(distanceFromCamera2D/MAX_DISTANCE_FROM_CAMERA, 0.0f, 1.0f);
@@ -158,5 +170,6 @@ void main() {
 	fragColour = vec4(mix(
 		skyColour, shellColour, 1.0f - (distanceDecimal * distanceDecimal * distanceDecimal)
 	), 1.0f);
+
 
 }

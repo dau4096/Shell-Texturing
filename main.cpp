@@ -176,7 +176,7 @@ int main() {
 
 
 
-	graphics::saveMap("tmp");
+	//graphics::saveMap("tmp");
 
 
 	//Timer queries;

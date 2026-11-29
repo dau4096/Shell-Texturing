@@ -15,6 +15,7 @@
 #define COLOUR_A    vec3(0.325f, 0.375f, 0.125f)
 #define COLOUR_B    vec3(0.40f, 0.40f, 0.15f)
 #define BASE_COLOUR vec3(0.44f, 0.33f, 0.24f)
+#define GROUND_COLOUR vec3(0.5f, 1.0f, 0.125f)
 #define CLOUD_COLOUR vec3(0.8f, 0.8f, 0.8f)
 #define SUN_BRIGHTNESS 1.5f
 //Colour

@@ -356,22 +356,46 @@ void APIENTRY openGLErrorCallback(
 
 
 
-GLuint createGLImage2D(size_t width, size_t height, GLint internalFormat=GL_RGBA32F, GLint samplingType=GL_NEAREST, GLint edgeSampling=GL_REPEAT) {
+GLuint createGLImage2D(glm::ivec2 resolution, GLint internalFormat=GL_RGBA32F, GLint samplingType=GL_NEAREST, GLint edgeSampling=GL_REPEAT) {
 	GLuint textureID;
 	glGenTextures(1, &textureID);
 	glBindTexture(GL_TEXTURE_2D, textureID);
 
-	glTexStorage2D(GL_TEXTURE_2D, 1, internalFormat, width, height);
+	glTexStorage2D(GL_TEXTURE_2D, 1, internalFormat, resolution.x, resolution.y);
 
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, samplingType);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, samplingType);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, edgeSampling);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, edgeSampling);
 
 	glBindTexture(GL_TEXTURE_2D, 0);
 
 	return textureID;
 }
+
+
+GLuint createGLTexture2D(
+	const glm::ivec2 resolution, std::vector<unsigned char>& data,
+	GLint internalFormat=GL_RGBA32F, GLint externalFormat=GL_RGBA,
+	GLint samplingType=GL_NEAREST, GLint edgeSampling=GL_CLAMP_TO_EDGE
+) {
+	GLuint textureID;
+	glGenTextures(1, &textureID);
+	glBindTexture(GL_TEXTURE_2D, textureID);
+
+	glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, resolution.x, resolution.y, 0, externalFormat, GL_UNSIGNED_BYTE, data.data());
+
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, samplingType);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, samplingType);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, edgeSampling);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, edgeSampling);
+
+	glBindTexture(GL_TEXTURE_2D, 0);
+
+	return textureID;
+}
+
+
 
 
 GLuint createShaderStorageBufferObject(int binding, size_t bufferSize=0, GLuint glType=GL_DYNAMIC_DRAW) {
@@ -666,33 +690,36 @@ void generateGridIndices(int n, std::vector<GLuint>* indices, GLuint baseVertex)
 
 #define GET_VALUE_POS(WHAT, X, Y) WHAT[(int)((X+constants::SCALE.x)*2 + ((Y+constants::SCALE.x)*2*constants::GRID_WIDTH))]
 float getHeightValueForPosition(const glm::vec2 position2D) {
-	float LL = GET_VALUE_POS(singleLayerVertexArray, floor(position2D.x), floor(position2D.y)).z;
-	float LU = GET_VALUE_POS(singleLayerVertexArray, floor(position2D.x), ceil(position2D.y)).z;
-	float UL = GET_VALUE_POS(singleLayerVertexArray, ceil(position2D.x), floor(position2D.y)).z;
-	float UU = GET_VALUE_POS(singleLayerVertexArray, ceil(position2D.x), ceil(position2D.y)).z;
+	glm::vec2 p2D = glm::clamp(position2D, -constants::GRID_WIDTH/2.0f, constants::GRID_WIDTH/2.0f);
+	float LL = GET_VALUE_POS(singleLayerVertexArray, floor(p2D.x), floor(p2D.y)).z;
+	float LU = GET_VALUE_POS(singleLayerVertexArray, floor(p2D.x), ceil(p2D.y)).z;
+	float UL = GET_VALUE_POS(singleLayerVertexArray, ceil(p2D.x), floor(p2D.y)).z;
+	float UU = GET_VALUE_POS(singleLayerVertexArray, ceil(p2D.x), ceil(p2D.y)).z;
 
 	return glm::mix(
-		glm::mix(LL, UL, glm::fract(position2D.x)),
-		glm::mix(LU, UU, glm::fract(position2D.x)),
-		glm::fract(position2D.y)
+		glm::mix(LL, UL, glm::fract(p2D.x)),
+		glm::mix(LU, UU, glm::fract(p2D.x)),
+		glm::fract(p2D.y)
 	);
 }
 glm::vec3 getNormalValueForPosition(const glm::vec2 position2D) {
-	glm::vec3 LL = GET_VALUE_POS(singleLayerNormalArray, floor(position2D.x), floor(position2D.y));
-	glm::vec3 LU = GET_VALUE_POS(singleLayerNormalArray, floor(position2D.x), ceil(position2D.y));
-	glm::vec3 UL = GET_VALUE_POS(singleLayerNormalArray, ceil(position2D.x), floor(position2D.y));
-	glm::vec3 UU = GET_VALUE_POS(singleLayerNormalArray, ceil(position2D.x), ceil(position2D.y));
+	glm::vec2 p2D = glm::clamp(position2D, -constants::GRID_WIDTH/2.0f, constants::GRID_WIDTH/2.0f);
+	glm::vec3 LL = GET_VALUE_POS(singleLayerNormalArray, floor(p2D.x), floor(p2D.y));
+	glm::vec3 LU = GET_VALUE_POS(singleLayerNormalArray, floor(p2D.x), ceil(p2D.y));
+	glm::vec3 UL = GET_VALUE_POS(singleLayerNormalArray, ceil(p2D.x), floor(p2D.y));
+	glm::vec3 UU = GET_VALUE_POS(singleLayerNormalArray, ceil(p2D.x), ceil(p2D.y));
 
 	return glm::mix(
-		glm::mix(LL, UL, glm::fract(position2D.x)),
-		glm::mix(LU, UU, glm::fract(position2D.x)),
-		glm::fract(position2D.y)
+		glm::mix(LL, UL, glm::fract(p2D.x)),
+		glm::mix(LU, UU, glm::fract(p2D.x)),
+		glm::fract(p2D.y)
 	);
 }
 
 
 
 
+std::vector<unsigned char> grassHeights;
 void saveMap(const std::string filename, const float minimum=-2.5f, const float maximum=2.5f) {
 	std::vector<unsigned char> terrain(constants::GRID_WIDTH * constants::GRID_WIDTH * 3);
 	std::vector<unsigned char> normals(constants::GRID_WIDTH * constants::GRID_WIDTH * 3);
@@ -701,18 +728,32 @@ void saveMap(const std::string filename, const float minimum=-2.5f, const float 
 	unsigned int idx = 0u;
 	float maxV = -1.0, minV=1.0;
 	for (const glm::vec3& vertex : singleLayerVertexArray) {
+
+	#ifdef GENERATE_NEW_MAP
+		float h = clamp((noise::heightFunction(glm::vec2(vertex)) - minimum) / (maximum - minimum), 0.0f, 1.0f);
+		unsigned char hChar = (unsigned char)(h * 255.0f);
+		terrain[(idx*3u) + 0u] = hChar; //Red   / Terrain height
+		terrain[(idx*3u) + 1u] = (hChar<=0x7Fu) ? 0x00u : min((hChar-0x7Fu), 0xFFu); //Green / Length of Grass
+		terrain[(idx*3u) + 2u] = (hChar<=0x7Fu) ? 0x7Fu : 0x00u; //Blue  / Height of Water
+	#else
+		//Terrain height;
 		float h = clamp((vertex.z - minimum) / (maximum - minimum), 0.0f, 1.0f);
 		unsigned char hChar = (unsigned char)(h * 255.0f);
-		if (vertex.x==0) printf("(%.3f, %.3f, %.3f), %d [%.3f, %.3f]\n", vertex.x, vertex.y, vertex.z, hChar, minimum, maximum);
+
+		//Grass length;
+		unsigned char gChar = grassHeights[idx];
+
+		//Water height;
+		unsigned char wChar = 0x00u;
 
 		terrain[(idx*3u) + 0u] = hChar; //Red   / Terrain height
-		terrain[(idx*3u) + 1u] = 0x00u; //Green / Terrain(or)Grass
-		terrain[(idx*3u) + 2u] = 0x00u; //Blue  / Terrain texture ID(or)None
+		terrain[(idx*3u) + 1u] = gChar; //Green / Length of Grass
+		terrain[(idx*3u) + 2u] = wChar; //Blue  / Height of Water
+	#endif
 		maxV = glm::max(maxV, vertex.z);
 		minV = glm::min(minV, vertex.z);
 		idx++;
 	}
-	printf("[%.3f, %.3f]\n", maxV, minV);
 
 	//Normals
 	idx = 0u;
@@ -779,6 +820,8 @@ void loadMap(const std::string filename, const float minimum=-2.5f, const float 
 
 	float scale = 1.0f;
 
+	grassHeights.clear(); grassHeights.reserve(n);
+
 	int w = std::min(constants::GRID_WIDTH, width);
 	int h = std::min(constants::GRID_WIDTH, height);
 	for (unsigned int y=0u; y<h; y++) {
@@ -790,23 +833,35 @@ void loadMap(const std::string filename, const float minimum=-2.5f, const float 
 			unsigned char* tPTR = mapData + (idx * 3);
 			unsigned char* nPTR = normalsData + (idx * 3);
 
+			//Terrain data (height/normals)
 			glm::vec3 v = glm::vec3(
 			    -1.0f + 2.0f * tX,
 			    -1.0f + 2.0f * tY,
 				(((float)(*tPTR) / 255.0f) * (maximum - minimum) + minimum)
 			);
 			singleLayerVertexArray.emplace_back(v);
-			if (v.x==0) printf("%d (%.3f, %.3f, %.3f) [%.3f, %.3f]\n", *tPTR, v.x, v.y, v.z, minimum, maximum);
 			singleLayerNormalArray.emplace_back(glm::vec3(
 				((float)(*nPTR)/128.0f)-1.0f,     //X
 				((float)(*(nPTR+1))/128.0f)-1.0f, //Y
 				((float)(*(nPTR+2))/128.0f)-1.0f  //Z
 			));
+
+
+			//Grass length;
+			grassHeights.emplace_back(*(tPTR+1)); //Just add to the dataset as 0-255 value
+
+			//Water height;
 		}
 	}
 
 	stbi_image_free(mapData);
 	stbi_image_free(normalsData);
+
+
+	GLIndex::grassHeightTexture = createGLTexture2D(
+		glm::ivec2(constants::GRID_WIDTH, constants::GRID_WIDTH), grassHeights,
+		GL_R8, GL_RED, GL_LINEAR, GL_CLAMP_TO_EDGE
+	);
 }
 
 
@@ -817,12 +872,11 @@ std::vector<GLuint> indices;
 GLuint getVAO(int n) {
 	vertices.clear(); indices.clear();
 	vertices.reserve(singleLayerVertexArray.size() * 6);
-	graphics::loadMap("original");
+	graphics::loadMap("secondary");
 
 	for (int vIdx=0; vIdx<singleLayerVertexArray.size(); vIdx++) {
 		glm::vec3 position = singleLayerVertexArray[vIdx];
 		glm::vec3 normal   = glm::normalize(singleLayerNormalArray[vIdx]);
-		//printf("(%.3f, %.3f, %.3f)\n", position.x, position.y, position.z);
 
 		//Position - Z as base layer height.
 		vertices.push_back(position.x * constants::SCALE.x);
@@ -1057,7 +1111,9 @@ void draw(const glm::vec3 sunDirection=display::SUN_DIRECTION) {
 	uniforms::bindUniformValue(GLIndex::shellShader, "frameNumber", frameNumber);
 	uniforms::bindUniformValue(GLIndex::shellShader, "frameRate", display::MAX_FREQ);
 	uniforms::bindUniformValue(GLIndex::shellShader, "sunDirection", sunDirection);
+	uniforms::bindUniformValue(GLIndex::shellShader, "gridWidth", constants::GRID_WIDTH);
 
+	glBindTextureUnit(0, GLIndex::grassHeightTexture);
 	glBindVertexArray(GLIndex::shellVAO);
 	glDrawElementsInstanced(
 		GL_TRIANGLES, graphics::indices.size(),
