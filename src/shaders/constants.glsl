@@ -46,6 +46,20 @@ const vec2 WIND_DIRECTION = normalize(vec2(1.0f, 0.25f));
 //Clouds
 
 
+
+//Water
+#define HAS_WAVES
+//#define DEBUG_WATER
+#define WATER_NOISE_SPEED 1.0f
+#define WATER_NOISE_SIZE 12.0f
+#define WATER_MIN_VALUE 0.0f
+#define WATER_MAX_VALUE 0.5f
+#define WATER_EPSILON 0.025f
+#define WATER_WAVE_A normalize(vec3(WIND_DIRECTION, 0.5f))
+#define WATER_WAVE_B vec3(0.0f, 0.0f, 1.0f)
+//Water
+
+
 //Drawing
 #define SHELL_SCALING 256.0f
 #define MIN_BLADE_HEIGHT_SCALE 0.325f
@@ -79,5 +93,6 @@ float MIN_BLADE_HEIGHT = 0.0f;
 
 //General
 #define PI 3.141593
+#define EPSILON 1e-4f
 //General
 /* CONFIG */

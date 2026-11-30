@@ -18,8 +18,8 @@ inline int ringCount;
 
 namespace GLIndex {
 
-inline GLuint shellShader, cloudShader, skyShader, displayShader, atmosphereShader;
-inline GLuint shellVAO;
+inline GLuint shellShader, waterShader, cloudShader, skyShader, displayShader, atmosphereShader;
+inline GLuint shellVAO, waterVAO;
 
 inline GLuint frameFBO, frameAlbedoComponent, frameDepthComponent;
 
@@ -28,6 +28,7 @@ inline GLuint sampleEBO, sampleVAO;
 inline GLuint samplesSSBO, ringDataSSBO, shellOffsetSSBO;
 
 inline GLuint grassHeightTexture;
+inline unsigned int numTerrainIndices, numWaterIndices;
 
 }
 

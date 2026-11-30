@@ -6,7 +6,6 @@ out vec4 fragColour;
 
 uniform int frameNumber;
 uniform float frameRate;
-uniform vec3 skyColour;
 uniform vec3 cameraPosition;
 uniform int numberOfRings;
 

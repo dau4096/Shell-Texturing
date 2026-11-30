@@ -638,12 +638,13 @@ void createSamplesIndices() {
 
 
 
-std::vector<glm::vec3> singleLayerVertexArray;
-std::vector<glm::vec3> singleLayerNormalArray;
+std::vector<glm::vec3> terrainVertexArray;
+std::vector<glm::vec3> terrainNormalArray;
+std::vector<glm::vec3> waterVertexArray;
 
 void generateGrid(int n) {
-	singleLayerVertexArray.clear();     	singleLayerNormalArray.clear();
-	singleLayerVertexArray.reserve(n*n);	singleLayerNormalArray.reserve(n*n);
+	terrainVertexArray.clear();     	terrainNormalArray.clear();
+	terrainVertexArray.reserve(n*n);	terrainNormalArray.reserve(n*n);
 
 	float step = 2.0f / float(n-1);
 
@@ -655,10 +656,10 @@ void generateGrid(int n) {
 
 			glm::vec2 position2D = glm::vec2(posX, posY);
 			glm::vec2 noisePos = position2D * constants::SCALE.x * constants::NOISE_FREQ;
-			singleLayerVertexArray.emplace_back(glm::vec3(
+			terrainVertexArray.emplace_back(glm::vec3(
 				position2D, (noise::heightFunction(noisePos) * constants::SCALE.y)
 			));
-			singleLayerNormalArray.emplace_back(noise::computeNormal(noisePos, 0.5f));
+			terrainNormalArray.emplace_back(noise::computeNormal(noisePos, 0.5f));
 		}
 	}
 }
@@ -691,10 +692,10 @@ void generateGridIndices(int n, std::vector<GLuint>* indices, GLuint baseVertex)
 #define GET_VALUE_POS(WHAT, X, Y) WHAT[(int)((X+constants::SCALE.x)*2 + ((Y+constants::SCALE.x)*2*constants::GRID_WIDTH))]
 float getHeightValueForPosition(const glm::vec2 position2D) {
 	glm::vec2 p2D = glm::clamp(position2D, -constants::GRID_WIDTH/2.0f, constants::GRID_WIDTH/2.0f);
-	float LL = GET_VALUE_POS(singleLayerVertexArray, floor(p2D.x), floor(p2D.y)).z;
-	float LU = GET_VALUE_POS(singleLayerVertexArray, floor(p2D.x), ceil(p2D.y)).z;
-	float UL = GET_VALUE_POS(singleLayerVertexArray, ceil(p2D.x), floor(p2D.y)).z;
-	float UU = GET_VALUE_POS(singleLayerVertexArray, ceil(p2D.x), ceil(p2D.y)).z;
+	float LL = GET_VALUE_POS(terrainVertexArray, floor(p2D.x), floor(p2D.y)).z;
+	float LU = GET_VALUE_POS(terrainVertexArray, floor(p2D.x), ceil(p2D.y)).z;
+	float UL = GET_VALUE_POS(terrainVertexArray, ceil(p2D.x), floor(p2D.y)).z;
+	float UU = GET_VALUE_POS(terrainVertexArray, ceil(p2D.x), ceil(p2D.y)).z;
 
 	return glm::mix(
 		glm::mix(LL, UL, glm::fract(p2D.x)),
@@ -704,10 +705,10 @@ float getHeightValueForPosition(const glm::vec2 position2D) {
 }
 glm::vec3 getNormalValueForPosition(const glm::vec2 position2D) {
 	glm::vec2 p2D = glm::clamp(position2D, -constants::GRID_WIDTH/2.0f, constants::GRID_WIDTH/2.0f);
-	glm::vec3 LL = GET_VALUE_POS(singleLayerNormalArray, floor(p2D.x), floor(p2D.y));
-	glm::vec3 LU = GET_VALUE_POS(singleLayerNormalArray, floor(p2D.x), ceil(p2D.y));
-	glm::vec3 UL = GET_VALUE_POS(singleLayerNormalArray, ceil(p2D.x), floor(p2D.y));
-	glm::vec3 UU = GET_VALUE_POS(singleLayerNormalArray, ceil(p2D.x), ceil(p2D.y));
+	glm::vec3 LL = GET_VALUE_POS(terrainNormalArray, floor(p2D.x), floor(p2D.y));
+	glm::vec3 LU = GET_VALUE_POS(terrainNormalArray, floor(p2D.x), ceil(p2D.y));
+	glm::vec3 UL = GET_VALUE_POS(terrainNormalArray, ceil(p2D.x), floor(p2D.y));
+	glm::vec3 UU = GET_VALUE_POS(terrainNormalArray, ceil(p2D.x), ceil(p2D.y));
 
 	return glm::mix(
 		glm::mix(LL, UL, glm::fract(p2D.x)),
@@ -727,14 +728,14 @@ void saveMap(const std::string filename, const float minimum=-2.5f, const float 
 	//Terrain data
 	unsigned int idx = 0u;
 	float maxV = -1.0, minV=1.0;
-	for (const glm::vec3& vertex : singleLayerVertexArray) {
+	for (const glm::vec3& vertex : terrainVertexArray) {
 
 	#ifdef GENERATE_NEW_MAP
 		float h = clamp((noise::heightFunction(glm::vec2(vertex)) - minimum) / (maximum - minimum), 0.0f, 1.0f);
 		unsigned char hChar = (unsigned char)(h * 255.0f);
 		terrain[(idx*3u) + 0u] = hChar; //Red   / Terrain height
-		terrain[(idx*3u) + 1u] = (hChar<=0x7Fu) ? 0x00u : min((hChar-0x7Fu), 0xFFu); //Green / Length of Grass
-		terrain[(idx*3u) + 2u] = (hChar<=0x7Fu) ? 0x7Fu : 0x00u; //Blue  / Height of Water
+		terrain[(idx*3u) + 1u] = (hChar<=0x4Fu) ? 0x00u : 0xFFu; //Green / Length of Grass
+		terrain[(idx*3u) + 2u] = (hChar<=0x5Fu) ? 0x4Fu : 0x00u; //Blue  / Height of Water
 	#else
 		//Terrain height;
 		float h = clamp((vertex.z - minimum) / (maximum - minimum), 0.0f, 1.0f);
@@ -757,7 +758,7 @@ void saveMap(const std::string filename, const float minimum=-2.5f, const float 
 
 	//Normals
 	idx = 0u;
-	for (const glm::vec3& normal : singleLayerNormalArray) {
+	for (const glm::vec3& normal : terrainNormalArray) {
 		normals[(idx*3u) + 0u] = (char)(glm::clamp((normal.x + 1.0f) * 128.0f, 0.0f, 255.0f)); //Red   / X
 		normals[(idx*3u) + 1u] = (char)(glm::clamp((normal.y + 1.0f) * 128.0f, 0.0f, 255.0f)); //Green / Y (up)
 		normals[(idx*3u) + 2u] = (char)(glm::clamp((normal.z + 1.0f) * 128.0f, 0.0f, 255.0f)); //Blue  / Z
@@ -789,8 +790,8 @@ void saveMap(const std::string filename, const float minimum=-2.5f, const float 
 
 void loadMap(const std::string filename, const float minimum=-2.5f, const float maximum=2.5f) {
 	unsigned int n = constants::GRID_WIDTH*constants::GRID_WIDTH;
-	singleLayerVertexArray.clear();     	singleLayerNormalArray.clear();
-	singleLayerVertexArray.reserve(n);	singleLayerNormalArray.reserve(n);
+	terrainVertexArray.clear();     	terrainNormalArray.clear();
+	terrainVertexArray.reserve(n);	terrainNormalArray.reserve(n);
 
 	std::filesystem::path terrainImagePath = std::filesystem::path("textures") / "maps" / (filename + ".terrain.png");
 	int width, height, channels;
@@ -834,13 +835,13 @@ void loadMap(const std::string filename, const float minimum=-2.5f, const float 
 			unsigned char* nPTR = normalsData + (idx * 3);
 
 			//Terrain data (height/normals)
-			glm::vec3 v = glm::vec3(
+			glm::vec3 t = glm::vec3(
 			    -1.0f + 2.0f * tX,
 			    -1.0f + 2.0f * tY,
 				(((float)(*tPTR) / 255.0f) * (maximum - minimum) + minimum)
 			);
-			singleLayerVertexArray.emplace_back(v);
-			singleLayerNormalArray.emplace_back(glm::vec3(
+			terrainVertexArray.emplace_back(t);
+			terrainNormalArray.emplace_back(glm::vec3(
 				((float)(*nPTR)/128.0f)-1.0f,     //X
 				((float)(*(nPTR+1))/128.0f)-1.0f, //Y
 				((float)(*(nPTR+2))/128.0f)-1.0f  //Z
@@ -851,6 +852,12 @@ void loadMap(const std::string filename, const float minimum=-2.5f, const float 
 			grassHeights.emplace_back(*(tPTR+1)); //Just add to the dataset as 0-255 value
 
 			//Water height;
+			glm::vec3 w = glm::vec3(
+			    -1.0f + 2.0f * tX,
+			    -1.0f + 2.0f * tY,
+				(((float)(*(tPTR+2)) / 255.0f) * (maximum - minimum) + minimum)
+			);
+			waterVertexArray.emplace_back(w);
 		}
 	}
 
@@ -867,28 +874,30 @@ void loadMap(const std::string filename, const float minimum=-2.5f, const float 
 
 
 
-std::vector<float> vertices;
-std::vector<GLuint> indices;
-GLuint getVAO(int n) {
-	vertices.clear(); indices.clear();
-	vertices.reserve(singleLayerVertexArray.size() * 6);
-	graphics::loadMap("secondary");
+GLuint getVAO(std::vector<glm::vec3>& inVertices, unsigned int* numIndicesPtr, glm::vec3* inNormals=nullptr) {
+	bool hasNormals = (inNormals != nullptr);
+	unsigned int stride = ((hasNormals) ? 6 : 3);
 
-	for (int vIdx=0; vIdx<singleLayerVertexArray.size(); vIdx++) {
-		glm::vec3 position = singleLayerVertexArray[vIdx];
-		glm::vec3 normal   = glm::normalize(singleLayerNormalArray[vIdx]);
+	std::vector<float> vertices; vertices.reserve(inVertices.size()*stride);
+	std::vector<GLuint> indices;
+
+	for (int vIdx=0; vIdx<inVertices.size(); vIdx++) {
+		glm::vec3 position = inVertices[vIdx];
 
 		//Position - Z as base layer height.
-		vertices.push_back(position.x * constants::SCALE.x);
-		vertices.push_back(position.y * constants::SCALE.x);
-		vertices.push_back(position.z);
+		vertices.emplace_back(position.x * constants::SCALE.x);
+		vertices.emplace_back(position.y * constants::SCALE.x);
+		vertices.emplace_back(position.z);
 
-		//Normal
-		vertices.push_back(normal.x);
-		vertices.push_back(normal.y);
-		vertices.push_back(normal.z);
+		if (hasNormals) {
+			//Normal
+			glm::vec3 normal = glm::normalize(*(inNormals + vIdx));
+			vertices.emplace_back(normal.x);
+			vertices.emplace_back(normal.y);
+			vertices.emplace_back(normal.z);
+		}
 	}
-	generateGridIndices(n, &indices, 0);
+	generateGridIndices(constants::GRID_WIDTH, &indices, 0);
 
 
 	//Create VAO
@@ -911,15 +920,18 @@ GLuint getVAO(int n) {
 	glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.size() * sizeof(GLuint), indices.data(), GL_STATIC_DRAW);
 
 	//Define position
-	glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)0);
+	glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride * sizeof(float), (void*)0);
 	glEnableVertexAttribArray(0);
 
-	//Define normal
-	glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)(3 * sizeof(float)));
-	glEnableVertexAttribArray(1);
+	if (hasNormals) {
+		//Define normal
+		glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, stride * sizeof(float), (void*)(3 * sizeof(float)));
+		glEnableVertexAttribArray(1);
+	}
 
 	glBindVertexArray(0);
 
+	*numIndicesPtr = indices.size();
 
 	return VAO;
 }
@@ -980,12 +992,16 @@ void updateAtmosphereComputeShader(const glm::vec3 sunDirection=display::SUN_DIR
 
 
 void prepareOpenGL(const glm::vec3 sunDirection=display::SUN_DIRECTION) {
-	//OpenGL setup;
-	GLIndex::shellVAO = graphics::getVAO(constants::GRID_WIDTH);
+	//Load the map
+	graphics::loadMap("secondary");
 
+	//OpenGL setup;
+	GLIndex::shellVAO = graphics::getVAO(terrainVertexArray, &GLIndex::numTerrainIndices, terrainNormalArray.data());
+	GLIndex::waterVAO = graphics::getVAO(waterVertexArray, &GLIndex::numWaterIndices);
 
 	//Shaders
 	GLIndex::shellShader = graphics::createShaderProgram("shell", true);
+	GLIndex::waterShader = graphics::createShaderProgram("water", true);
 	GLIndex::cloudShader = graphics::createShaderProgram("clouds", true);
 	GLIndex::skyShader = graphics::createShaderProgram("sky", true);
 	GLIndex::displayShader = graphics::createShaderProgram("display", false); //No display.vert file
@@ -1033,8 +1049,8 @@ void prepareOpenGL(const glm::vec3 sunDirection=display::SUN_DIRECTION) {
 	glClearColor(display::SKY_COLOUR.r, display::SKY_COLOUR.g, display::SKY_COLOUR.b, 1.0f);
 
 	//Culling
-	glEnable(GL_CULL_FACE);
-	glCullFace(GL_BACK);
+	//glEnable(GL_CULL_FACE);
+	//glCullFace(GL_BACK);
 
 	//Alpha blending
 	glEnable(GL_BLEND);
@@ -1116,12 +1132,28 @@ void draw(const glm::vec3 sunDirection=display::SUN_DIRECTION) {
 	glBindTextureUnit(0, GLIndex::grassHeightTexture);
 	glBindVertexArray(GLIndex::shellVAO);
 	glDrawElementsInstanced(
-		GL_TRIANGLES, graphics::indices.size(),
+		GL_TRIANGLES, GLIndex::numTerrainIndices,
 		GL_UNSIGNED_INT, nullptr,
 		constants::NUM_LAYERS
 	);
 	utils::GLErrorcheck("Shell Shader", true);
-	glDisable(GL_CULL_FACE);
+
+
+
+	//Water Shader.
+	glUseProgram(GLIndex::waterShader);
+
+	//Uniforms
+	uniforms::bindUniformValue(GLIndex::waterShader, "pvmMatrix", cameraPVMmatrix);
+	uniforms::bindUniformValue(GLIndex::waterShader, "frameNumber", frameNumber);
+	uniforms::bindUniformValue(GLIndex::waterShader, "frameRate", display::MAX_FREQ);
+	uniforms::bindUniformValue(GLIndex::waterShader, "cameraPosition", camera.position);
+	uniforms::bindUniformValue(GLIndex::waterShader, "numberOfRings", ringCount);
+
+	glBindVertexArray(GLIndex::waterVAO);
+	glDrawElements(GL_TRIANGLES, GLIndex::numWaterIndices, GL_UNSIGNED_INT, 0);
+	utils::GLErrorcheck("Water Shader", true);
+	//glDisable(GL_CULL_FACE);
 
 
 
@@ -1133,7 +1165,6 @@ void draw(const glm::vec3 sunDirection=display::SUN_DIRECTION) {
 	uniforms::bindUniformValue(GLIndex::cloudShader, "cameraPosition", camera.position);
 	uniforms::bindUniformValue(GLIndex::cloudShader, "frameNumber", frameNumber);
 	uniforms::bindUniformValue(GLIndex::cloudShader, "frameRate", display::MAX_FREQ);
-	uniforms::bindUniformValue(GLIndex::cloudShader, "skyColour", display::SKY_COLOUR);
 	uniforms::bindUniformValue(GLIndex::cloudShader, "cameraPosition", camera.position);
 	uniforms::bindUniformValue(GLIndex::cloudShader, "numberOfRings", ringCount);
 
